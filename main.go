@@ -1,18 +1,22 @@
 package main
+
 import (
 	"fmt"
 	"os"
 )
 
-func main(){
+func main() {
 	if len(os.Args) < 2 {
 		fmt.Println("Usage: delos <command>")
 		return
-	}else if os.Args[1] == "version"{
+	} else if os.Args[1] == "version" {
 		fmt.Println("delos 0.1.0")
 		return
-	}else if os.Args[1] == "hello"{
+	} else if os.Args[1] == "hello" {
 		fmt.Println("Unknown command: hello")
 		return
-	} 
+	}else{
+		fmt.Println("Unknown command:",os.Args[1])
+		return
+	}
 }
