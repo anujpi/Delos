@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"syscall"
 )
 
 func main() {
@@ -19,17 +20,33 @@ func main() {
 			return
 		}
 		fmt.Println("Running:", os.Args[2])
-
-		cmd := exec.Command(os.Args[2], os.Args[3:]...)
+		args := append([]string{"child"},os.Args[2:]...)
+		cmd := exec.Command("/proc/self/exe",args...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
-
+		cmd.SysProcAttr = &syscall.SysProcAttr{
+			Cloneflags: syscall.CLONE_NEWUTS,
+		}
 		err := cmd.Run()
 		if err != nil {
 			fmt.Println("Problem:", err)
 			return
 		}
+
+	}else if os.Args[1] == "child"{
+		err:= syscall.Sethostname([]byte(("delos")))
+		if err != nil{
+			fmt.Println("Could not set hostname:",err)
+			return
+		}
+		path,err := exec.LookPath(os.Args[2])
+		if err != nil{
+			fmt.Println("Could not find program:",err)
+			return
+		}
+		err = syscall.Exec(path,os.Args[2:],os.Environ())
+		fmt.Println("Could not start program:",err)
 	} else {
 		fmt.Println("Unknown command:", os.Args[1])
 		return
