@@ -26,7 +26,7 @@ func main() {
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.SysProcAttr = &syscall.SysProcAttr{
-			Cloneflags: syscall.CLONE_NEWUTS,
+			Cloneflags: syscall.CLONE_NEWUTS | syscall.CLONE_NEWPID | syscall.CLONE_NEWNS,
 		}
 		err := cmd.Run()
 		if err != nil {
@@ -38,6 +38,16 @@ func main() {
 		err:= syscall.Sethostname([]byte(("delos")))
 		if err != nil{
 			fmt.Println("Could not set hostname:",err)
+			return
+		}
+		err = syscall.Mount("","/","",syscall.MS_PRIVATE|syscall.MS_REC,"")
+		if err != nil{
+			fmt.Println("Could not make mounts private:", err)
+			return
+		}
+		err = syscall.Mount("proc","/proc","proc",0,"")
+		if err != nil{
+			fmt.Println("Could not mount /proc:",err)
 			return
 		}
 		path,err := exec.LookPath(os.Args[2])
