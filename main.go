@@ -45,6 +45,16 @@ func main() {
 			fmt.Println("Could not make mounts private:", err)
 			return
 		}
+		err = syscall.Chroot("/home/anujp/alpine")
+		if err != nil{
+			fmt.Println("Could not change root:",err)
+			return
+		}
+		err = os.Chdir("/")
+		if err != nil{
+			fmt.Println("Could not go to /:",err)
+			return
+		}
 		err = syscall.Mount("proc","/proc","proc",0,"")
 		if err != nil{
 			fmt.Println("Could not mount /proc:",err)
