@@ -45,9 +45,21 @@ func main() {
 			fmt.Println("Could not make mounts private:", err)
 			return
 		}
-		err = syscall.Chroot("/home/anujp/alpine")
+		root := "/home/anujp/alpine"
+		old := root + "/oldroot"
+		err = syscall.Mount(root,root,"",syscall.MS_BIND|syscall.MS_REC,"")
 		if err != nil{
-			fmt.Println("Could not change root:",err)
+			fmt.Println("Could not mount Alpine:",err)
+			return
+		}
+		err = os.MkdirAll(old,0700)
+		if err != nil{
+			fmt.Println("Could not make oldroot:",err)
+			return;
+		}
+		err = syscall.PivotRoot(root,old)
+		if err != nil{
+			fmt.Println("Could not pivot root:",err)
 			return
 		}
 		err = os.Chdir("/")
@@ -58,6 +70,16 @@ func main() {
 		err = syscall.Mount("proc","/proc","proc",0,"")
 		if err != nil{
 			fmt.Println("Could not mount /proc:",err)
+			return
+		}
+		err = syscall.Unmount("/oldroot", syscall.MNT_DETACH)
+		if err != nil {
+			fmt.Println("Could not unmount oldroot:", err)
+			return
+		}
+		err = os.Remove("/oldroot")
+		if err != nil {
+			fmt.Println("Could not remove oldroot:", err)
 			return
 		}
 		path,err := exec.LookPath(os.Args[2])
