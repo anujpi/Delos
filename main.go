@@ -72,6 +72,24 @@ func main() {
 			fmt.Println("Could not mount /proc:",err)
 			return
 		}
+		err = syscall.Mount("tmpfs","/dev","tmpfs",0,"mode=755")
+		if err != nil{
+			fmt.Println("Could not mount /dev:",err)
+			return
+		}
+		devices := []string{"null","zero","random","urandom","tty"}
+		for _,name := range devices{
+			err = os.WriteFile("/dev/"+name,nil,0666)
+			if err != nil{
+				fmt.Println("Could not create device files:",err)
+				return
+			}
+			err = syscall.Mount("/oldroot/dev/"+name,"/dev/"+name,"",syscall.MS_BIND,"")
+			if err != nil{
+				fmt.Println("Could not mount device:",err)
+				return
+			}
+		}
 		err = syscall.Unmount("/oldroot", syscall.MNT_DETACH)
 		if err != nil {
 			fmt.Println("Could not unmount oldroot:", err)
