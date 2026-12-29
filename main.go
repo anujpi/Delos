@@ -20,73 +20,102 @@ func main() {
 			return
 		}
 		fmt.Println("Running:", os.Args[2])
-		args := append([]string{"child"},os.Args[2:]...)
-		cmd := exec.Command("/proc/self/exe",args...)
+		// make the cgroup folder
+		group := "/sys/fs/cgroup/delos"
+		err := os.MkdirAll(group, 0755)
+		if err != nil {
+			fmt.Println("Could not make group:", err)
+			return
+		}
+		// remove the group once it stops running
+		defer os.Remove(group)
+		err = os.WriteFile(group+"/memory.max", []byte("100M"), 0644)
+		if err != nil {
+			fmt.Println("Could not set memory limit:", err)
+			return
+		}
+		err = os.WriteFile(group+"/memory.swap.max", []byte("0"), 0644)
+		if err != nil {
+			fmt.Println("Could not set swap limit:", err)
+			return
+		}
+		groupDir, err := os.Open(group)
+		if err != nil {
+			fmt.Println("Could not open group:", err)
+			return
+		}
+		defer groupDir.Close()
+		args := append([]string{"child"}, os.Args[2:]...)
+		cmd := exec.Command("/proc/self/exe", args...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.SysProcAttr = &syscall.SysProcAttr{
-			Cloneflags: syscall.CLONE_NEWUTS | syscall.CLONE_NEWPID | syscall.CLONE_NEWNS,
+			Cloneflags:  syscall.CLONE_NEWUTS | syscall.CLONE_NEWPID | syscall.CLONE_NEWNS,
+			UseCgroupFD: true,               // start the container inside the group
+			CgroupFD:    int(groupDir.Fd()), // start the process in this group
 		}
-		err := cmd.Run()
+		err = cmd.Run()
 		if err != nil {
 			fmt.Println("Problem:", err)
 			return
 		}
-
-	}else if os.Args[1] == "child"{
-		err:= syscall.Sethostname([]byte(("delos")))
-		if err != nil{
-			fmt.Println("Could not set hostname:",err)
+		// to make a child , set the name of the namspace ,
+		// give its own folder and wall and turn it into bash
+	} else if os.Args[1] == "child" {
+		err := syscall.Sethostname([]byte(("delos")))
+		if err != nil {
+			fmt.Println("Could not set hostname:", err)
 			return
 		}
-		err = syscall.Mount("","/","",syscall.MS_PRIVATE|syscall.MS_REC,"")
-		if err != nil{
+		err = syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, "")
+		if err != nil {
 			fmt.Println("Could not make mounts private:", err)
 			return
 		}
 		root := "/home/anujp/alpine"
 		old := root + "/oldroot"
-		err = syscall.Mount(root,root,"",syscall.MS_BIND|syscall.MS_REC,"")
-		if err != nil{
-			fmt.Println("Could not mount Alpine:",err)
+		err = syscall.Mount(root, root, "", syscall.MS_BIND|syscall.MS_REC, "")
+		if err != nil {
+			fmt.Println("Could not mount Alpine:", err)
 			return
 		}
-		err = os.MkdirAll(old,0700)
-		if err != nil{
-			fmt.Println("Could not make oldroot:",err)
-			return;
+		err = os.MkdirAll(old, 0700)
+		if err != nil {
+			fmt.Println("Could not make oldroot:", err)
+			return
 		}
-		err = syscall.PivotRoot(root,old)
-		if err != nil{
-			fmt.Println("Could not pivot root:",err)
+		err = syscall.PivotRoot(root, old)
+		if err != nil {
+			fmt.Println("Could not pivot root:", err)
 			return
 		}
 		err = os.Chdir("/")
-		if err != nil{
-			fmt.Println("Could not go to /:",err)
+		if err != nil {
+			fmt.Println("Could not go to /:", err)
 			return
 		}
-		err = syscall.Mount("proc","/proc","proc",0,"")
-		if err != nil{
-			fmt.Println("Could not mount /proc:",err)
+		err = syscall.Mount("proc", "/proc", "proc", 0, "")
+		if err != nil {
+			fmt.Println("Could not mount /proc:", err)
 			return
 		}
-		err = syscall.Mount("tmpfs","/dev","tmpfs",0,"mode=755")
-		if err != nil{
-			fmt.Println("Could not mount /dev:",err)
+		err = syscall.Mount("tmpfs", "/dev", "tmpfs", 0, "mode=755")
+		if err != nil {
+			fmt.Println("Could not mount /dev:", err)
 			return
 		}
-		devices := []string{"null","zero","random","urandom","tty"}
-		for _,name := range devices{
-			err = os.WriteFile("/dev/"+name,nil,0666)
-			if err != nil{
-				fmt.Println("Could not create device files:",err)
+		// giving the container devices for  program exe
+		devices := []string{"null", "zero", "random", "urandom", "tty"}
+		for _, name := range devices {
+			err = os.WriteFile("/dev/"+name, nil, 0666)
+			if err != nil {
+				fmt.Println("Could not create device files:", err)
 				return
 			}
-			err = syscall.Mount("/oldroot/dev/"+name,"/dev/"+name,"",syscall.MS_BIND,"")
-			if err != nil{
-				fmt.Println("Could not mount device:",err)
+			err = syscall.Mount("/oldroot/dev/"+name, "/dev/"+name, "", syscall.MS_BIND, "")
+			if err != nil {
+				fmt.Println("Could not mount device:", err)
 				return
 			}
 		}
@@ -100,13 +129,13 @@ func main() {
 			fmt.Println("Could not remove oldroot:", err)
 			return
 		}
-		path,err := exec.LookPath(os.Args[2])
-		if err != nil{
-			fmt.Println("Could not find program:",err)
+		path, err := exec.LookPath(os.Args[2])
+		if err != nil {
+			fmt.Println("Could not find program:", err)
 			return
 		}
-		err = syscall.Exec(path,os.Args[2:],os.Environ())
-		fmt.Println("Could not start program:",err)
+		err = syscall.Exec(path, os.Args[2:], os.Environ())
+		fmt.Println("Could not start program:", err)
 	} else {
 		fmt.Println("Unknown command:", os.Args[1])
 		return
