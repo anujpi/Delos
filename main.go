@@ -39,6 +39,16 @@ func main() {
 			fmt.Println("Could not set swap limit:", err)
 			return
 		}
+		err = os.WriteFile(group+"/pids.max", []byte("20"), 0644)
+		if err != nil {
+			fmt.Println("Could not limit the number of processes:", err)
+			return
+		}
+		err = os.WriteFile(group+"/cpu.max", []byte("50000 100000"), 0644)
+		if err != nil {
+			fmt.Println("Could not limit the processor", err)
+			return
+		}
 		groupDir, err := os.Open(group)
 		if err != nil {
 			fmt.Println("Could not open group:", err)
