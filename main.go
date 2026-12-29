@@ -1,11 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"syscall"
 )
+
+type TokenResponse struct {
+	Token string `json:"token"`
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -18,6 +24,8 @@ func main() {
 		run()
 	} else if os.Args[1] == "child" {
 		child()
+	} else if os.Args[1] == "pull" {
+		pull()
 	} else {
 		fmt.Println("Unknown command:", os.Args[1])
 		return
@@ -156,4 +164,29 @@ func child() {
 	}
 	err = syscall.Exec(path, os.Args[2:], os.Environ())
 	fmt.Println("Could not start program:", err)
+}
+
+func pull() {
+	if len(os.Args) < 3 {
+		fmt.Println("Usage: delos pull <image>")
+		return
+	}
+	resp, err := http.Get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/alpine:pull")
+	if err != nil {
+		fmt.Println("Not able to find the addres:", err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		fmt.Println("Docker hub answered with status:", resp.StatusCode)
+		return
+	}
+	var t TokenResponse
+	err = json.NewDecoder(resp.Body).Decode(&t)
+	if err != nil {
+		fmt.Println("Error in the json:", err)
+		return
+	}
+	fmt.Println(t.Token[:20])
+
 }
