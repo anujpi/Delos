@@ -197,25 +197,12 @@ func pull() {
 		fmt.Println("Error in the json:", err)
 		return
 	}
-	// ask and show the token
-	req, err := http.NewRequest("GET", "https://registry-1.docker.io/v2/library/alpine/manifests/latest", nil)
+	listResp, err := get("https://registry-1.docker.io/v2/library/alpine/manifests/latest", t.Token, "application/vnd.oci.image.index.v1+json")
 	if err != nil {
-		fmt.Println("None found:", err)
-		return
-	}
-	req.Header.Set("Authorization", "Bearer "+t.Token)
-	req.Header.Set("Accept", "application/vnd.oci.image.index.v1+json")
-	listResp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		fmt.Println("Invalid request:", err)
+		fmt.Println("Could not get the image list:", err)
 		return
 	}
 	defer listResp.Body.Close()
-
-	if listResp.StatusCode != 200 {
-		fmt.Println("Docker hub answered with status:", listResp.StatusCode)
-		return
-	}
 	var list ImageList
 	err = json.NewDecoder(listResp.Body).Decode(&list)
 	if err != nil {
@@ -231,4 +218,25 @@ func pull() {
 		prints the first 20 of the token( just for show )
 		fmt.Println(t.Token[:20])
 	*/
+}
+
+func get(address string, token string, accept string) (*http.Response, error) {
+	req, err := http.NewRequest("GET", address, nil)
+	if err != nil {
+		fmt.Println("None found:", err)
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", accept)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Println("Invalid request:", err)
+		return nil, err
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, fmt.Errorf("status %d from Docker Hub", resp.StatusCode)
+	}
+	return resp, nil
+
 }
