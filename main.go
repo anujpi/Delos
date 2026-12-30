@@ -12,6 +12,16 @@ import (
 type TokenResponse struct {
 	Token string `json:"token"`
 }
+type Platform struct {
+	Architecture string `json:"architecture"`
+}
+type Mainfest struct {
+	Digest   string   `json:"digest"`
+	Platform Platform `json:"platform"`
+}
+type ImageList struct {
+	Mainfests []Mainfest `json:"manifests"`
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -187,6 +197,38 @@ func pull() {
 		fmt.Println("Error in the json:", err)
 		return
 	}
-	fmt.Println(t.Token[:20])
+	// ask and show the token
+	req, err := http.NewRequest("GET", "https://registry-1.docker.io/v2/library/alpine/manifests/latest", nil)
+	if err != nil {
+		fmt.Println("None found:", err)
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+t.Token)
+	req.Header.Set("Accept", "application/vnd.oci.image.index.v1+json")
+	listResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Println("Invalid request:", err)
+		return
+	}
+	defer listResp.Body.Close()
 
+	if listResp.StatusCode != 200 {
+		fmt.Println("Docker hub answered with status:", listResp.StatusCode)
+		return
+	}
+	var list ImageList
+	err = json.NewDecoder(listResp.Body).Decode(&list)
+	if err != nil {
+		fmt.Println("Error in the json:", err)
+		return
+	}
+	for _, m := range list.Mainfests {
+		if m.Platform.Architecture == "amd64" {
+			fmt.Println(m.Digest)
+		}
+	}
+	/*
+		prints the first 20 of the token( just for show )
+		fmt.Println(t.Token[:20])
+	*/
 }
