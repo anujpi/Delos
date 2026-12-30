@@ -118,7 +118,7 @@ func child() {
 		fmt.Println("Could not make mounts private:", err)
 		return
 	}
-	root := "/home/anujp/alpine"
+	root := "/var/lib/delos/alpine"
 	old := root + "/oldroot"
 	err = syscall.Mount(root, root, "", syscall.MS_BIND|syscall.MS_REC, "")
 	if err != nil {
@@ -238,7 +238,8 @@ func pull() {
 		fmt.Println("Files not included:", err)
 		return
 	}
-	err = os.MkdirAll("/var/lib/delos", 0755)
+	folder := "/var/lib/delos/alpine"
+	err = os.MkdirAll(folder, 0755)
 	if err != nil {
 		fmt.Println("Dir var/lib/delos not made:", err)
 		return
@@ -264,6 +265,13 @@ func pull() {
 			return
 		}
 		fmt.Println(size)
+		cmd := exec.Command("tar","-xzf","/var/lib/delos/layer.tar.gz","-C",folder)
+		cmd.Stderr = os.Stderr
+		err = cmd.Run()
+		if err != nil{
+			fmt.Println("File not found:",err)
+			return
+		}
 	}
 }
 func get(address string, token string, accept string) (*http.Response, error) {
