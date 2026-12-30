@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -237,8 +238,32 @@ func pull() {
 		fmt.Println("Files not included:", err)
 		return
 	}
+	err = os.MkdirAll("/var/lib/delos", 0755)
+	if err != nil {
+		fmt.Println("Dir var/lib/delos not made:", err)
+		return
+	}
+
 	for _, l := range files.Layers {
 		fmt.Println(l.Digest)
+		layerResp, err := get("https://registry-1.docker.io/v2/library/alpine/blobs/"+l.Digest, t.Token, "*/*")
+		if err != nil {
+			fmt.Println("Could not download the layer:", err)
+			return
+		}
+		defer layerResp.Body.Close()
+		file, err := os.Create("/var/lib/delos/layer.tar.gz")
+		if err != nil {
+			fmt.Println("File not creaded:", err)
+			return
+		}
+		defer file.Close()
+		size, err := io.Copy(file, layerResp.Body)
+		if err != nil {
+			fmt.Println("File couldnt be copied:", err)
+			return
+		}
+		fmt.Println(size)
 	}
 }
 func get(address string, token string, accept string) (*http.Response, error) {
