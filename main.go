@@ -22,6 +22,12 @@ type Mainfest struct {
 type ImageList struct {
 	Mainfests []Mainfest `json:"manifests"`
 }
+type Layer struct {
+	Digest string `json:"digest"`
+}
+type ImageFiles struct {
+	Layers []Layer `json:"layers"`
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -209,17 +215,32 @@ func pull() {
 		fmt.Println("Error in the json:", err)
 		return
 	}
+	digest := ""
 	for _, m := range list.Mainfests {
 		if m.Platform.Architecture == "amd64" {
-			fmt.Println(m.Digest)
+			digest = m.Digest
 		}
 	}
-	/*
-		prints the first 20 of the token( just for show )
-		fmt.Println(t.Token[:20])
-	*/
+	if digest == "" {
+		fmt.Println("No image found for amd64")
+		return
+	}
+	filesResp, err := get("https://registry-1.docker.io/v2/library/alpine/manifests/"+digest, t.Token, "application/vnd.oci.image.manifest.v1+json")
+	if err != nil {
+		fmt.Println("Files not found:", err)
+		return
+	}
+	defer filesResp.Body.Close()
+	var files ImageFiles
+	err = json.NewDecoder(filesResp.Body).Decode(&files)
+	if err != nil {
+		fmt.Println("Files not included:", err)
+		return
+	}
+	for _, l := range files.Layers {
+		fmt.Println(l.Digest)
+	}
 }
-
 func get(address string, token string, accept string) (*http.Response, error) {
 	req, err := http.NewRequest("GET", address, nil)
 	if err != nil {
