@@ -188,7 +188,8 @@ func pull() {
 		fmt.Println("Usage: delos pull <image>")
 		return
 	}
-	resp, err := http.Get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/alpine:pull")
+	image := os.Args[2]
+	resp, err := http.Get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/" + image + ":pull")
 	if err != nil {
 		fmt.Println("Not able to find the addres:", err)
 		return
@@ -204,7 +205,7 @@ func pull() {
 		fmt.Println("Error in the json:", err)
 		return
 	}
-	listResp, err := get("https://registry-1.docker.io/v2/library/alpine/manifests/latest", t.Token, "application/vnd.oci.image.index.v1+json")
+	listResp, err := get("https://registry-1.docker.io/v2/library/"+image+"/manifests/latest", t.Token, "application/vnd.oci.image.index.v1+json")
 	if err != nil {
 		fmt.Println("Could not get the image list:", err)
 		return
@@ -226,7 +227,7 @@ func pull() {
 		fmt.Println("No image found for amd64")
 		return
 	}
-	filesResp, err := get("https://registry-1.docker.io/v2/library/alpine/manifests/"+digest, t.Token, "application/vnd.oci.image.manifest.v1+json")
+	filesResp, err := get("https://registry-1.docker.io/v2/library/"+image+"/manifests/"+digest, t.Token, "application/vnd.oci.image.manifest.v1+json")
 	if err != nil {
 		fmt.Println("Files not found:", err)
 		return
@@ -238,7 +239,7 @@ func pull() {
 		fmt.Println("Files not included:", err)
 		return
 	}
-	folder := "/var/lib/delos/alpine"
+	folder := "/var/lib/delos/" + image
 	err = os.MkdirAll(folder, 0755)
 	if err != nil {
 		fmt.Println("Dir var/lib/delos not made:", err)
@@ -247,7 +248,7 @@ func pull() {
 
 	for _, l := range files.Layers {
 		fmt.Println(l.Digest)
-		layerResp, err := get("https://registry-1.docker.io/v2/library/alpine/blobs/"+l.Digest, t.Token, "*/*")
+		layerResp, err := get("https://registry-1.docker.io/v2/library/"+image+"/blobs/"+l.Digest, t.Token, "*/*")
 		if err != nil {
 			fmt.Println("Could not download the layer:", err)
 			return
@@ -265,11 +266,11 @@ func pull() {
 			return
 		}
 		fmt.Println(size)
-		cmd := exec.Command("tar","-xzf","/var/lib/delos/layer.tar.gz","-C",folder)
+		cmd := exec.Command("tar", "-xzf", "/var/lib/delos/layer.tar.gz", "-C", folder)
 		cmd.Stderr = os.Stderr
 		err = cmd.Run()
-		if err != nil{
-			fmt.Println("File not found:",err)
+		if err != nil {
+			fmt.Println("File not found:", err)
 			return
 		}
 	}
