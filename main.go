@@ -50,11 +50,11 @@ func main() {
 }
 
 func run() {
-	if len(os.Args) < 3 {
-		fmt.Println("Usage: delos run <program>")
+	if len(os.Args) < 4 {
+		fmt.Println("Usage: delos run <image> <program>")
 		return
 	}
-	fmt.Println("Running:", os.Args[2])
+	fmt.Println("Running:", os.Args[3])
 	// make the cgroup folder
 	group := "/sys/fs/cgroup/delos"
 	err := os.MkdirAll(group, 0755)
@@ -113,12 +113,13 @@ func child() {
 		fmt.Println("Could not set hostname:", err)
 		return
 	}
+	image := os.Args[2]
+	root := "/var/lib/delos/" + image
 	err = syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, "")
 	if err != nil {
 		fmt.Println("Could not make mounts private:", err)
 		return
 	}
-	root := "/var/lib/delos/alpine"
 	old := root + "/oldroot"
 	err = syscall.Mount(root, root, "", syscall.MS_BIND|syscall.MS_REC, "")
 	if err != nil {
@@ -138,6 +139,11 @@ func child() {
 	err = os.Chdir("/")
 	if err != nil {
 		fmt.Println("Could not go to /:", err)
+		return
+	}
+	err = os.MkdirAll("/proc", 0755)
+	if err != nil {
+		fmt.Println("Could not make folder /proc:", err)
 		return
 	}
 	err = syscall.Mount("proc", "/proc", "proc", 0, "")
@@ -174,12 +180,12 @@ func child() {
 		fmt.Println("Could not remove oldroot:", err)
 		return
 	}
-	path, err := exec.LookPath(os.Args[2])
+	path, err := exec.LookPath(os.Args[3])
 	if err != nil {
 		fmt.Println("Could not find program:", err)
 		return
 	}
-	err = syscall.Exec(path, os.Args[2:], os.Environ())
+	err = syscall.Exec(path, os.Args[3:], os.Environ())
 	fmt.Println("Could not start program:", err)
 }
 
