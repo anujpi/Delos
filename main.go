@@ -114,14 +114,30 @@ func child() {
 		return
 	}
 	image := os.Args[2]
-	root := "/var/lib/delos/" + image
+	lower := "/var/lib/delos/" + image
 	err = syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, "")
 	if err != nil {
 		fmt.Println("Could not make mounts private:", err)
 		return
 	}
+	folder, err := os.MkdirTemp("/var/lib/delos", "container-")
+	if err != nil {
+		fmt.Println("Could not make the container folder:", err)
+		return
+	}
+	fmt.Println("Container folder:", folder)
+	parts := []string{"upper", "work", "merged"}
+	for _, name := range parts {
+		err = os.MkdirAll(folder+"/"+name, 0755)
+		if err != nil {
+			fmt.Println("Couldnt not make the files:", err)
+			return
+		}
+	}
+	root := folder + "/merged"
+	options := "lowerdir=" + lower + ",upperdir=" + folder + "/upper,workdir=" + folder + "/work"
 	old := root + "/oldroot"
-	err = syscall.Mount(root, root, "", syscall.MS_BIND|syscall.MS_REC, "")
+	err = syscall.Mount("overlay", root, "overlay", 0, options)
 	if err != nil {
 		fmt.Println("Could not mount Alpine:", err)
 		return
